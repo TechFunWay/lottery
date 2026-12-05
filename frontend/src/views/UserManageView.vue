@@ -2,10 +2,11 @@
 import { ref, onMounted, computed } from 'vue'
 import { userApi, configApi, footballConfigApi } from '../api'
 import { hashPassword } from '../utils/crypto'
-import type { User, SystemConfig, FootballTestResult } from '../types'
+import type { User, UserRole, UserStatus, SystemConfig, FootballTestResult } from '../types'
 import {
   Users, Lock, Unlock, Shield, ShieldCheck, Trash2, RefreshCw,
   Settings, ToggleLeft, ToggleRight, Save, KeyRound, X, CheckCircle2, AlertCircle, TestTube2, Info, ExternalLink,
+  UserPlus,
 } from 'lucide-vue-next'
 
 // ===== 用户管理 =====
@@ -20,6 +21,24 @@ const deleting = ref<number | null>(null)
 const resettingUser = ref<User | null>(null)
 const newPassword = ref('')
 const resettingPassword = ref(false)
+
+// 新增用户弹窗
+const showCreateUser = ref(false)
+const creatingUser = ref(false)
+const createUserError = ref('')
+const createUserForm = ref<{
+  username: string
+  password: string
+  email: string
+  role: UserRole
+  status: UserStatus
+}>({
+  username: '',
+  password: '',
+  email: '',
+  role: 'user',
+  status: 'active',
+})
 
 // 弹窗提示
 const showAlert = ref(false)
@@ -136,6 +155,57 @@ const confirmResetPassword = async () => {
     showAlertMessage(err.response?.data?.error || '重置密码失败', 'error')
   } finally {
     resettingPassword.value = false
+  }
+}
+
+const openCreateUser = () => {
+  createUserForm.value = {
+    username: '',
+    password: '',
+    email: '',
+    role: 'user',
+    status: 'active',
+  }
+  createUserError.value = ''
+  showCreateUser.value = true
+}
+
+const closeCreateUser = () => {
+  if (creatingUser.value) return
+  showCreateUser.value = false
+  createUserForm.value.password = ''
+  createUserError.value = ''
+}
+
+const submitCreateUser = async () => {
+  createUserError.value = ''
+  const username = createUserForm.value.username.trim()
+  if (!username) {
+    createUserError.value = '请输入用户名'
+    return
+  }
+  if (createUserForm.value.password.length < 6) {
+    createUserError.value = '密码长度至少为6位'
+    return
+  }
+
+  creatingUser.value = true
+  try {
+    const res = await userApi.create({
+      username,
+      password: hashPassword(createUserForm.value.password),
+      email: createUserForm.value.email.trim(),
+      role: createUserForm.value.role,
+      status: createUserForm.value.status,
+    })
+    users.value = [...users.value, res.data]
+    showCreateUser.value = false
+    createUserForm.value.password = ''
+    showAlertMessage(`用户 "${res.data.username}" 已创建`, 'success')
+  } catch (err: any) {
+    createUserError.value = err.response?.data?.error || '创建用户失败'
+  } finally {
+    creatingUser.value = false
   }
 }
 
@@ -345,15 +415,25 @@ onMounted(() => {
         </div>
       </div>
 
-      <button
-        v-if="activeTab === 'users'"
-        @click="fetchUsers"
-        :disabled="loadingUsers"
-        class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors text-sm disabled:opacity-50 w-fit"
-      >
-        <RefreshCw :class="{ 'animate-spin': loadingUsers }" class="w-3.5 h-3.5" />
-        刷新
-      </button>
+      <div class="flex items-center gap-2 w-fit sm:w-auto">
+        <button
+          v-if="activeTab === 'users'"
+          @click="openCreateUser"
+          class="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors text-[13px] sm:px-4 sm:py-2 sm:text-sm"
+        >
+          <UserPlus class="w-3.5 h-3.5" />
+          新增用户
+        </button>
+        <button
+          v-if="activeTab === 'users'"
+          @click="fetchUsers"
+          :disabled="loadingUsers"
+          class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors text-[13px] sm:px-4 sm:py-2 sm:text-sm disabled:opacity-50"
+        >
+          <RefreshCw :class="{ 'animate-spin': loadingUsers }" class="w-3.5 h-3.5" />
+          刷新
+        </button>
+      </div>
     </div>
 
     <!-- ===== 用户管理面板 ===== -->
@@ -691,6 +771,130 @@ onMounted(() => {
       <p class="text-sm font-medium" :class="alertType === 'success' ? 'text-slate-800' : 'text-red-700'">
         {{ alertMessage }}
       </p>
+    </div>
+  </transition>
+
+  <!-- 新增用户弹窗 -->
+  <transition
+    enter-active-class="transition duration-200 ease-out"
+    enter-from-class="opacity-0"
+    enter-to-class="opacity-100"
+    leave-active-class="transition duration-150 ease-in"
+    leave-from-class="opacity-100"
+    leave-to-class="opacity-0"
+  >
+    <div
+      v-if="showCreateUser"
+      class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-3 sm:p-4"
+      @click.self="closeCreateUser"
+    >
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto">
+        <div class="px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-base sm:text-lg font-semibold text-slate-800">新增用户</h3>
+          <button
+            @click="closeCreateUser"
+            :disabled="creatingUser"
+            class="relative p-1 text-slate-400 hover:text-slate-600 transition-colors disabled:opacity-50 after:absolute after:-inset-2 after:content-['']"
+            aria-label="关闭"
+          >
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="submitCreateUser">
+          <div class="p-3 sm:p-6 space-y-3">
+            <div v-if="createUserError" class="flex items-start gap-2 rounded-lg bg-red-50 border border-red-100 px-3 py-2 text-xs sm:text-sm text-red-700">
+              <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span>{{ createUserError }}</span>
+            </div>
+
+            <div>
+              <label for="create-username" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1">用户名</label>
+              <input
+                id="create-username"
+                v-model="createUserForm.username"
+                type="text"
+                maxlength="50"
+                autocomplete="username"
+                required
+                placeholder="请输入用户名"
+                class="w-full px-3 py-2 text-base sm:px-4 sm:py-2.5 sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+              />
+            </div>
+
+            <div>
+              <label for="create-password" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1">密码</label>
+              <input
+                id="create-password"
+                v-model="createUserForm.password"
+                type="password"
+                minlength="6"
+                autocomplete="new-password"
+                required
+                placeholder="请输入密码（至少6位）"
+                class="w-full px-3 py-2 text-base sm:px-4 sm:py-2.5 sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+              />
+            </div>
+
+            <div>
+              <label for="create-email" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1">邮箱</label>
+              <input
+                id="create-email"
+                v-model="createUserForm.email"
+                type="email"
+                maxlength="100"
+                autocomplete="email"
+                placeholder="选填"
+                class="w-full px-3 py-2 text-base sm:px-4 sm:py-2.5 sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="create-role" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1">角色</label>
+                <select
+                  id="create-role"
+                  v-model="createUserForm.role"
+                  class="w-full px-3 py-2 text-base sm:px-4 sm:py-2.5 sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white"
+                >
+                  <option value="user">普通用户</option>
+                  <option value="admin">管理员</option>
+                </select>
+              </div>
+              <div>
+                <label for="create-status" class="block text-xs sm:text-sm font-medium text-slate-700 mb-1">状态</label>
+                <select
+                  id="create-status"
+                  v-model="createUserForm.status"
+                  class="w-full px-3 py-2 text-base sm:px-4 sm:py-2.5 sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white"
+                >
+                  <option value="active">正常</option>
+                  <option value="disabled">禁用</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-3 py-3 sm:px-6 sm:py-4 border-t border-slate-200 flex justify-end gap-2">
+            <button
+              type="button"
+              @click="closeCreateUser"
+              :disabled="creatingUser"
+              class="px-3 py-2 text-[13px] sm:px-4 sm:py-2.5 sm:text-sm text-slate-700 hover:bg-slate-100 rounded-lg transition-colors font-medium disabled:opacity-50"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              :disabled="creatingUser"
+              class="flex items-center gap-2 px-3 py-2 text-[13px] sm:px-4 sm:py-2.5 sm:text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium disabled:opacity-50"
+            >
+              <span v-if="creatingUser" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span v-else>创建用户</span>
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   </transition>
 

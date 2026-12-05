@@ -69,9 +69,9 @@ def main():
     sizes = [64, 256]
 
     # 源图片路径
-    source_image = "./已移除背景的icon3.png"
+    source_image = os.path.join(os.path.dirname(os.path.abspath(__file__)), "已移除背景的icon3.png")
     
-    output_dir = "./techfunway-lottery"
+    output_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "techfunway-lottery")
     app_ui_dir = os.path.join(output_dir, "app/ui/images")
 
     # 创建目录

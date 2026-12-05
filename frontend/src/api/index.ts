@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { PurchaseRecord, DrawResult, OverviewStats, PrizeDistribution, TrendData, WinningRecord, User, AuthResponse, SystemConfig, PublicConfigs, FootballMatch, FootballBet, FootballOverview, FootballConfigStatus, FootballTestResult, DrawAnalysis } from '../types'
+import type { PurchaseRecord, DrawResult, OverviewStats, PrizeDistribution, TrendData, WinningRecord, User, UserRole, UserStatus, AuthResponse, SystemConfig, PublicConfigs, FootballMatch, FootballBet, FootballOverview, FootballConfigStatus, FootballTestResult, DrawAnalysis, AIVisionConfigStatus, AIVisionTestResult, TicketRecognitionResult } from '../types'
 
 // API 基础路径配置
 // 开发环境: http://localhost:8902/api
@@ -177,9 +177,19 @@ export const authApi = {
 }
 
 // ===== 用户管理 API (仅管理员) =====
+export interface CreateUserPayload {
+  username: string
+  password: string
+  email?: string
+  role?: UserRole
+  status?: UserStatus
+}
+
 export const userApi = {
   getAll: (): Promise<{ data: User[] }> =>
     api.get('/users'),
+  create: (data: CreateUserPayload): Promise<{ data: User; message: string }> =>
+    api.post('/users', data),
   update: (id: number, data: { status?: string; role?: string; password?: string }) =>
     api.put(`/users/${id}`, data),
   delete: (id: number) =>
@@ -216,6 +226,22 @@ export const footballConfigApi = {
   // 测试 key(body.key 留空则用当前用户有效 key)
   testKey: (key: string): Promise<{ data: FootballTestResult }> =>
     api.post('/football/config/test', { key }),
+}
+
+// ===== AI 拍照识别 API =====
+export const aiVisionApi = {
+  // 当前用户生效的 AI 识别配置状态
+  getMyConfig: (): Promise<{ data: AIVisionConfigStatus }> =>
+    api.get('/ai/config/me'),
+  // 保存/清除（api_key 留空 = 清除）当前用户的 AI 识别配置
+  setMyConfig: (payload: { base_url: string; api_key: string; model: string }): Promise<{ message: string }> =>
+    api.put('/ai/config/me', payload),
+  // 测试 AI 配置连通性（字段留空则用当前用户生效配置）
+  testConfig: (payload: { base_url?: string; api_key?: string; model?: string }): Promise<{ data: AIVisionTestResult }> =>
+    api.post('/ai/config/test', payload, { timeout: 60000 }),
+  // 拍照识别彩票（image 为纯 base64，不带 data: 前缀）
+  recognizeTicket: (image: string, mime: string): Promise<{ data: TicketRecognitionResult }> =>
+    api.post('/ai/recognize-ticket', { image, mime }, { timeout: 120000 }),
 }
 
 // ===== 系统信息 API =====

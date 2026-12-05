@@ -9,6 +9,16 @@ import { Plus, X, AlertCircle, CheckCircle } from 'lucide-vue-next'
 const props = defineProps<{
   /** 打开时用于校验期号的开奖记录期号列表（按类型过滤） */
   drawIssues: Record<string, string[]>
+  /** 拍照识别等入口的预填内容（彩种/期号/日期/倍数/号码行文本） */
+  initial?: {
+    type?: LotteryType
+    issue?: string
+    date?: string
+    multiple?: number
+    append?: boolean
+    remark?: string
+    text?: string
+  }
 }>()
 
 const emit = defineEmits<{
@@ -18,14 +28,14 @@ const emit = defineEmits<{
 }>()
 
 const lotteryTypes = LOTTERY_CONFIGS.map(c => c.type)
-const lotteryType = ref<LotteryType>('双色球')
-const issueNumber = ref('')
-const purchaseDate = ref(new Date().toISOString().split('T')[0])
-const multiple = ref(1)
+const lotteryType = ref<LotteryType>(props.initial?.type ?? '双色球')
+const issueNumber = ref(props.initial?.issue ?? '')
+const purchaseDate = ref(props.initial?.date || new Date().toISOString().split('T')[0])
+const multiple = ref(props.initial?.multiple && props.initial.multiple > 0 ? Math.min(props.initial.multiple, 99) : 1)
 const periods = ref(1)
-const append = ref(false)
-const remark = ref('')
-const text = ref('')
+	const append = ref(!!props.initial?.append)
+	const remark = ref(props.initial?.remark ?? (props.initial ? 'AI拍照识别' : ''))
+const text = ref(props.initial?.text ?? '')
 const importing = ref(false)
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null)

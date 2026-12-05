@@ -20,6 +20,15 @@ type RegisterRequest struct {
 	Email    string `json:"email"`
 }
 
+// CreateUserRequest 管理员创建用户请求
+type CreateUserRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Email    string `json:"email"`
+	Role     string `json:"role"`
+	Status   string `json:"status"`
+}
+
 // LoginRequest 登录请求
 type LoginRequest struct {
 	Username string `json:"username" binding:"required"`
@@ -67,6 +76,26 @@ func Register(c *gin.Context) {
 			"token": token,
 		},
 		"message": "注册成功",
+	})
+}
+
+// CreateUser POST /api/users (仅管理员)
+func CreateUser(c *gin.Context) {
+	var req CreateUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请求参数格式不正确"})
+		return
+	}
+
+	user, err := authService.CreateUser(req.Username, req.Password, req.Email, req.Role, req.Status)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"data":    user,
+		"message": "创建成功",
 	})
 }
 

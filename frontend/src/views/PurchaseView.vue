@@ -2,12 +2,15 @@
 import { ref, onMounted, computed, reactive, nextTick, watch } from 'vue'
 import { purchaseApi, winningApi, drawApi } from '../api'
 import NumberInput from '../components/NumberInput.vue'
+import DanTuoNumberInput from '../components/DanTuoNumberInput.vue'
 import DigitNumberInput from '../components/DigitNumberInput.vue'
 import Pagination from '../components/Pagination.vue'
 import BatchImportModal from '../components/BatchImportModal.vue'
+import TicketScanModal from '../components/TicketScanModal.vue'
 import type { PurchaseRecord, LotteryType, DrawResult } from '../types'
 import { LOTTERY_CONFIGS } from '../types'
-import { Plus, Trash2, Edit2, Copy, Search, X, ChevronDown, RefreshCw, AlertCircle, CheckCircle, Sparkles, ListPlus } from 'lucide-vue-next'
+import { Plus, Trash2, Edit2, Copy, Search, X, ChevronDown, RefreshCw, AlertCircle, CheckCircle, Sparkles, ListPlus, ScanLine } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
 
 const purchases = ref<PurchaseRecord[]>([])
 const drawResults = ref<DrawResult[]>([])
@@ -30,6 +33,26 @@ const batchCopying = ref(false)
 
 // 批量录入（粘贴多行号码）
 const showBatchImport = ref(false)
+	const batchInitial = ref<{ type?: LotteryType; issue?: string; date?: string; multiple?: number; append?: boolean; remark?: string; text?: string } | undefined>(undefined)
+
+// 拍照识别
+const showTicketScan = ref(false)
+const router = useRouter()
+
+const openBatchImport = (initial?: { type?: LotteryType; issue?: string; date?: string; multiple?: number; append?: boolean; remark?: string; text?: string }) => {
+  batchInitial.value = initial
+  showBatchImport.value = true
+}
+
+const onScanPrefill = (payload: { type: LotteryType; issue: string; date: string; multiple: number; append: boolean; text: string }) => {
+  showTicketScan.value = false
+  openBatchImport(payload)
+}
+
+const onScanGoSettings = () => {
+  showTicketScan.value = false
+  router.push('/settings')
+}
 
 // 按彩种整理全部已知期号，供批量录入校验期号
 const drawIssuesByType = computed(() => {
@@ -253,10 +276,11 @@ const isDigitForm = computed(() => digitTypes.includes(form.value.lottery_type))
 const handleBetCountChange = (count: number) => {
   currentBetCount.value = count
   // 数字型彩票的投注方式由 DigitNumberInput 通过 betTypeChange 设置，这里不覆盖
-  if (!isDigitForm.value) {
+  if (!isDigitForm.value && form.value.bet_type !== '胆拖') {
     form.value.bet_type = count > 1 ? '复式' : '单式'
   }
-  const base = count > 1 ? count * 2 : 2
+  const unit = form.value.lottery_type === '大乐透' && form.value.append ? 3 : 2
+  const base = count > 1 ? count * unit : unit
   form.value.amount = base * form.value.multiple * form.value.periods
 }
 
@@ -267,7 +291,8 @@ const handleBetTypeChange = (betType: string) => {
 
 // 计算金额
 const calculateAmount = () => {
-  const base = currentBetCount.value > 1 ? currentBetCount.value * 2 : 2
+  const unit = form.value.lottery_type === '大乐透' && form.value.append ? 3 : 2
+  const base = currentBetCount.value > 1 ? currentBetCount.value * unit : unit
   form.value.amount = base * form.value.multiple * form.value.periods
 }
 
@@ -278,7 +303,7 @@ watch([() => form.value.multiple, () => form.value.periods], () => {
   }
 })
 
-const betTypes = ['单式', '复式', '胆拖']
+const betTypes = computed(() => form.value.lottery_type === '七星彩' ? ['单式', '复式'] : ['单式', '复式', '胆拖'])
 const lotteryTypes = LOTTERY_CONFIGS.map(c => c.type)
 
 // 表单校验错误
@@ -290,8 +315,24 @@ const errors = reactive({
 const validateForm = () => {
   errors.issue_number = form.value.issue_number.trim() ? '' : '期号为必填项'
   errors.numbers = form.value.numbers ? '' : '请输入号码'
+  if (!errors.numbers && !isDigitForm.value && currentBetCount.value <= 0) {
+    errors.numbers = '号码数量或胆拖组合不符合规则'
+  }
   return !errors.issue_number && !errors.numbers
 }
+
+watch(() => form.value.bet_type, (next, prev) => {
+  if (prev === '胆拖' && next !== '胆拖' && form.value.numbers) {
+    try {
+      const parsed = JSON.parse(form.value.numbers)
+      delete parsed.dan
+      delete parsed.tuo
+      form.value.numbers = JSON.stringify(parsed)
+    } catch {
+      // 忽略无法解析的旧值
+    }
+  }
+})
 
 const statusColors: Record<string, string> = {
   '待开奖': 'bg-slate-100 text-slate-600',
@@ -356,6 +397,9 @@ const refillNumbers = () => {
 // 新增模式下切换彩票类型时，回填该类型上次保存的号码
 const onLotteryTypeChange = () => {
   if (editingId.value) return
+  if (form.value.lottery_type === '七星彩' && form.value.bet_type === '胆拖') {
+    form.value.bet_type = '单式'
+  }
   const last = getLastNumbers(form.value.lottery_type)
   form.value.numbers = ''
   nextTick(() => {
@@ -765,7 +809,14 @@ const recheckWinnings = async () => {
         </div>
         <div class="flex items-center gap-2">
           <button
-            @click="showBatchImport = true"
+            @click="showTicketScan = true"
+            class="flex items-center gap-1.5 px-3 py-2 bg-violet-500 hover:bg-violet-600 text-white text-sm rounded-xl font-medium transition-all duration-200 shadow-lg shadow-violet-500/30 cursor-pointer"
+          >
+            <ScanLine class="w-4 h-4" />
+            <span class="hidden sm:inline">拍照识别</span>
+          </button>
+          <button
+            @click="openBatchImport()"
             class="flex items-center gap-1.5 px-3 py-2 bg-slate-600 hover:bg-slate-700 text-white text-sm rounded-xl font-medium transition-all duration-200 shadow-lg shadow-slate-600/30 cursor-pointer"
           >
             <ListPlus class="w-4 h-4" />
@@ -1141,6 +1192,7 @@ const recheckWinnings = async () => {
               号码<span class="text-red-500 ml-0.5">*</span>
             </label>
             <DigitNumberInput v-if="isDigitForm" v-model="form.numbers" :lottery-type="form.lottery_type" @update:modelValue="errors.numbers = ''" @betCountChange="handleBetCountChange" @betTypeChange="handleBetTypeChange" />
+            <DanTuoNumberInput v-else-if="form.bet_type === '胆拖'" v-model="form.numbers" :lottery-type="form.lottery_type" @update:modelValue="errors.numbers = ''" @betCountChange="handleBetCountChange" />
             <NumberInput v-else v-model="form.numbers" :lottery-type="form.lottery_type" @update:modelValue="errors.numbers = ''" @betCountChange="handleBetCountChange" />
             <p v-if="errors.numbers" class="mt-1 text-xs text-red-500 flex items-center gap-1">
               <span>⚠</span> {{ errors.numbers }}
@@ -1197,10 +1249,19 @@ const recheckWinnings = async () => {
       </div>
     </div>
 
+    <!-- 拍照识别弹窗 -->
+    <TicketScanModal
+      v-if="showTicketScan"
+      @close="showTicketScan = false"
+      @prefill="onScanPrefill"
+      @go-settings="onScanGoSettings"
+    />
+
     <!-- 批量录入弹窗 -->
     <BatchImportModal
       v-if="showBatchImport"
       :draw-issues="drawIssuesByType"
+      :initial="batchInitial"
       @close="showBatchImport = false"
       @imported="onBatchImported"
     />

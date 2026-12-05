@@ -70,9 +70,13 @@ func combinations(arr []int, k int) [][]int {
 	return result
 }
 
-// CalculateShuangSeQiu 计算双色球中奖（支持复式）
+// CalculateShuangSeQiu 计算双色球中奖（支持复式、胆拖）
 // fuYun 为 true 表示该期处于奖池≥15亿派奖活动，中3红（蓝球未中）额外中福运奖5元。
 func CalculateShuangSeQiu(purchaseJSON, drawJSON string, multiple int, fuYun bool) (level int, name string, amount float64) {
+	if hasDanTuoFields(purchaseJSON) {
+		return calculateShuangSeQiuDanTuo(purchaseJSON, drawJSON, multiple, fuYun)
+	}
+
 	var purchase, draw ShuangSeQiuNumbers
 	if err := json.Unmarshal([]byte(purchaseJSON), &purchase); err != nil {
 		return 0, "未中奖", 0
@@ -187,8 +191,12 @@ var daLeTouPrizes = []struct {
 	{0, 2, 9, "九等奖", 5},
 }
 
-// CalculateDaLeTou 计算大乐透中奖（支持复式、追加）
+// CalculateDaLeTou 计算大乐透中奖（支持复式、胆拖、追加）
 func CalculateDaLeTou(purchaseJSON, drawJSON string, multiple int, append bool) (level int, name string, amount float64) {
+	if hasDanTuoFields(purchaseJSON) {
+		return calculateDaLeTouDanTuo(purchaseJSON, drawJSON, multiple, append)
+	}
+
 	var purchase, draw DaLeTouNumbers
 	if err := json.Unmarshal([]byte(purchaseJSON), &purchase); err != nil {
 		return 0, "未中奖", 0
@@ -469,7 +477,12 @@ var qiLeCaiPrizes = []struct {
 	{4, 0, 7, "七等奖", 5},
 }
 
+// CalculateQiLeCai 计算七乐彩中奖（支持胆拖）
 func CalculateQiLeCai(purchaseJSON, drawJSON string, multiple int) (level int, name string, amount float64) {
+	if hasDanTuoFields(purchaseJSON) {
+		return calculateQiLeCaiDanTuo(purchaseJSON, drawJSON, multiple)
+	}
+
 	var purchase, draw QiLeCaiNumbers
 	if err := json.Unmarshal([]byte(purchaseJSON), &purchase); err != nil {
 		return 0, "未中奖", 0

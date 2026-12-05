@@ -1,4 +1,19 @@
 #!/bin/bash
+# ---- 飞牛打包签名（统一口径，源自父仓库 fnos-signing/README.md）----
+# 有开发者证书 -> 签名打包；无证书 -> --nosign 打调试包(不能上架)；旧版 fnpack 无 cert 子命令 -> 原样构建。
+fnpack_build() {
+  if ! fnpack cert --help >/dev/null 2>&1; then
+    fnpack build
+    return
+  fi
+  if fnpack cert status 2>&1 | grep -qi 'not configured'; then
+    echo "⚠️  本机未导入飞牛开发者证书，改用 --nosign 打调试包（此包不能提交上架）" >&2
+    fnpack build --nosign
+  else
+    fnpack build
+  fi
+}
+
 
 set -euo pipefail
 
@@ -24,7 +39,7 @@ build_fpk_file() {
     # 再与其余文件按同顺序合成外层 tar.gz（fpk 格式逆向自 rental 真产物，参照 bookmarks 兜底）
     local package_dir=$1 out_file=$2
     if command -v fnpack >/dev/null 2>&1; then
-        (cd "$package_dir" && fnpack build)
+        (cd "$package_dir" && fnpack_build)
         mv "$package_dir/${APP_NAME}.fpk" "$out_file"
         return
     fi
@@ -72,12 +87,12 @@ build_fnpack() {
     printf 'Lottery Assistant - fnOS\nVersion: v%s\nBuild Time: %s\nGit Commit: %s\nPlatform: %s\n' \
         "$VERSION" "$BUILD_TIME" "$GIT_COMMIT" "$platform" > "$package_dir/VERSION.txt"
 
-    build_fpk_file "$package_dir" "$RELEASE_DIR/${APP_NAME}-v${VERSION}-${label}.fpk"
-    echo "✅ ${APP_NAME}-v${VERSION}-${label}.fpk"
+    build_fpk_file "$package_dir" "$RELEASE_DIR/${APP_NAME}_v${VERSION}_${label}.fpk"
+    echo "✅ ${APP_NAME}_v${VERSION}_${label}.fpk"
 }
 
-build_fnpack amd64 x86 fnos-x86
-build_fnpack arm64 arm fnos-arm64
+build_fnpack amd64 x86 x86
+build_fnpack arm64 arm arm64
 
 echo "✅ 飞牛安装包已输出到 ${RELEASE_DIR}/"
 ls -lh "$RELEASE_DIR"/*.fpk

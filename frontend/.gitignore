@@ -27,3 +27,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 本地环境文件不入库（含真实机器地址与端口时更不该上外网），模板用 .env.example
+.env.development
+.env.production

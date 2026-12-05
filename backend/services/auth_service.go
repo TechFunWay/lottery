@@ -7,6 +7,7 @@ import (
 	"lottery-backend/middleware"
 	"lottery-backend/models"
 	"lottery-backend/utils"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -58,6 +59,67 @@ func (s *AuthService) Register(username, password, email string) (*models.User, 
 	}
 
 	return user, token, nil
+}
+
+// CreateUser 管理员手动创建用户。密码流程与注册一致：前端先 MD5，后端再加盐 MD5。
+func (s *AuthService) CreateUser(username, password, email, role, status string) (*models.User, error) {
+	username = strings.TrimSpace(username)
+	email = strings.TrimSpace(email)
+	if username == "" {
+		return nil, errors.New("用户名不能为空")
+	}
+	if len([]rune(username)) > 50 {
+		return nil, errors.New("用户名长度不能超过50个字符")
+	}
+	if password == "" {
+		return nil, errors.New("密码不能为空")
+	}
+	if len([]rune(password)) < 6 {
+		return nil, errors.New("密码长度至少为6位")
+	}
+	if len([]rune(email)) > 100 {
+		return nil, errors.New("邮箱长度不能超过100个字符")
+	}
+
+	if role == "" {
+		role = "user"
+	}
+	if role != "admin" && role != "user" {
+		return nil, errors.New("角色只能为 admin 或 user")
+	}
+	if status == "" {
+		status = "active"
+	}
+	if status != "active" && status != "disabled" {
+		return nil, errors.New("状态只能为 active 或 disabled")
+	}
+
+	var existingUser models.User
+	result := s.GetDB().Where("username = ?", username).First(&existingUser)
+	if result.Error == nil {
+		return nil, errors.New("用户名已存在")
+	}
+	if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
+		logger.GetSugarLogger().Errorf("检查用户名失败: %v", result.Error)
+		return nil, errors.New("检查用户名失败，请稍后重试")
+	}
+
+	user := &models.User{
+		Username: username,
+		Password: utils.HashPassword(password),
+		Email:    email,
+		Role:     role,
+		Status:   status,
+	}
+	if err := s.GetDB().Create(user).Error; err != nil {
+		if errors.Is(err, gorm.ErrDuplicatedKey) || strings.Contains(strings.ToLower(err.Error()), "unique constraint") {
+			return nil, errors.New("用户名已存在")
+		}
+		logger.GetSugarLogger().Errorf("创建用户失败: %v", err)
+		return nil, errors.New("创建用户失败，请稍后重试")
+	}
+
+	return user, nil
 }
 
 // Login 用户登录

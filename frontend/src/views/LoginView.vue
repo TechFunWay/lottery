@@ -308,62 +308,62 @@ const switchToLogin = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-emerald-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md">
+  <div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-emerald-50 flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-[20rem] sm:max-w-md">
 
       <!-- Logo -->
-      <div class="text-center mb-8">
-        <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl gradient-primary shadow-lg shadow-blue-500/30 mb-4">
-          <Gift class="w-10 h-10 text-white" />
+      <div class="text-center mb-4 sm:mb-8">
+        <div class="inline-flex items-center justify-center w-14 h-14 sm:w-20 sm:h-20 rounded-2xl gradient-primary shadow-lg shadow-blue-500/30 mb-2 sm:mb-4">
+          <Gift class="w-7 h-7 sm:w-10 sm:h-10 text-white" />
         </div>
-        <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-600 to-emerald-500 bg-clip-text text-transparent">
+        <h1 class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-emerald-500 bg-clip-text text-transparent">
           彩彩助手
         </h1>
-        <p class="text-slate-500 mt-2">{{ isRegisterMode ? (adminExists ? '创建新账号' : '创建管理员账号') : '欢迎回来' }}</p>
+        <p class="text-slate-500 mt-1 sm:mt-2">{{ isRegisterMode ? (adminExists ? '创建新账号' : '创建管理员账号') : '欢迎回来' }}</p>
       </div>
 
       <!-- ========== 登录卡片 ========== -->
-      <div v-if="!isRegisterMode" class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 p-8">
-        <h2 class="text-2xl font-bold text-slate-800 mb-6">登录</h2>
+      <div v-if="!isRegisterMode" class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 p-4 sm:p-8">
+        <h2 class="text-lg sm:text-2xl font-bold text-slate-800 mb-3 sm:mb-6">登录</h2>
 
         <!-- 错误提示 - 醒目样式 -->
-        <div v-if="loginError" class="mb-4 p-4 bg-red-100 border-2 border-red-400 rounded-xl text-red-700 text-base font-medium flex items-center gap-3 animate-shake">
+        <div v-if="loginError" class="mb-3 p-2.5 bg-red-100 border-2 border-red-400 rounded-xl text-red-700 text-sm sm:text-base font-medium flex items-center gap-3 animate-shake">
           <AlertCircle class="w-5 h-5 flex-shrink-0" />
           <span>{{ loginError }}</span>
         </div>
 
         <!-- 用户名 -->
-        <div class="mb-4">
-          <label class="block text-sm font-medium text-slate-700 mb-2">用户名</label>
+        <div class="mb-3">
+          <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1 sm:mb-2">用户名</label>
           <div class="relative">
-            <User class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <User class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
             <input
               v-model="username"
               type="text"
               placeholder="请输入用户名"
-              class="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
+              class="w-full pl-10 pr-3 py-2 text-base border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none sm:pr-4 sm:py-3"
               @keyup.enter="handleLogin"
             />
           </div>
         </div>
 
         <!-- 密码 -->
-        <div class="mb-4">
-          <label class="block text-sm font-medium text-slate-700 mb-2">密码</label>
+        <div class="mb-3">
+          <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1 sm:mb-2">密码</label>
           <div class="relative">
-            <Lock class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <Lock class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
             <input
               v-model="password"
               type="password"
               placeholder="请输入密码"
-              class="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
+              class="w-full pl-10 pr-3 py-2 text-base border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none sm:pr-4 sm:py-3"
               @keyup.enter="handleLogin"
             />
           </div>
         </div>
 
         <!-- 记住密码 -->
-        <div class="mb-6 flex items-center">
+        <div class="mb-4 sm:mb-6 flex items-center">
           <input
             id="remember-me"
             v-model="rememberMe"
@@ -378,7 +378,7 @@ const switchToLogin = () => {
         <button
           @click="handleLogin"
           :disabled="loading"
-          class="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-emerald-500 text-white font-medium rounded-lg hover:shadow-lg hover:shadow-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          class="w-full py-2 sm:py-3 px-4 bg-gradient-to-r from-blue-600 to-emerald-500 text-white font-medium rounded-lg hover:shadow-lg hover:shadow-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           <span v-if="loading" class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
           <template v-else>
@@ -392,13 +392,13 @@ const switchToLogin = () => {
           type="button"
           @click="handleFnOSLogin"
           :disabled="loading"
-          class="mt-3 w-full min-h-12 py-3 px-4 border border-slate-300 bg-transparent text-slate-700 font-medium rounded-lg hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="mt-2 sm:mt-3 w-full min-h-10 sm:min-h-12 py-2 sm:py-3 px-4 border border-slate-300 bg-transparent text-slate-700 font-medium rounded-lg hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {{ loading ? '正在获取飞牛账号…' : '使用飞牛 NAS 账号授权登录' }}
         </button>
 
         <!-- 注册入口 -->
-        <div v-if="showRegisterEntry()" class="mt-6 text-center">
+        <div v-if="showRegisterEntry()" class="mt-4 sm:mt-6 text-center">
           <p class="text-slate-600 text-sm">
             {{ adminExists ? '没有账号？' : '首次使用，请先' }}
             <button @click="switchToRegister" class="text-blue-600 hover:text-blue-700 font-medium">
@@ -409,8 +409,8 @@ const switchToLogin = () => {
       </div>
 
       <!-- ========== 注册卡片 ========== -->
-      <div v-else class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 p-8">
-        <h2 class="text-2xl font-bold text-slate-800 mb-6">
+      <div v-else class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 p-4 sm:p-8">
+        <h2 class="text-lg sm:text-2xl font-bold text-slate-800 mb-3 sm:mb-6">
           {{ fnosBinding ? '绑定飞牛 NAS 账号' : (adminExists ? '注册' : '创建管理员账号') }}
         </h2>
 
@@ -428,53 +428,53 @@ const switchToLogin = () => {
             当前飞牛 NAS 用户 <strong>{{ fnosUsername || '已登录用户' }}</strong> 尚未绑定应用账号。
           </div>
           <!-- 错误提示 - 醒目样式 -->
-          <div v-if="registerError" class="mb-4 p-4 bg-red-100 border-2 border-red-400 rounded-xl text-red-700 text-base font-medium flex items-center gap-3 animate-shake">
+          <div v-if="registerError" class="mb-3 p-2.5 bg-red-100 border-2 border-red-400 rounded-xl text-red-700 text-sm sm:text-base font-medium flex items-center gap-3 animate-shake">
             <AlertCircle class="w-5 h-5 flex-shrink-0" />
             <span>{{ registerError }}</span>
           </div>
 
           <!-- 用户名 -->
-          <div class="mb-4">
-            <label class="block text-sm font-medium text-slate-700 mb-2">用户名</label>
+          <div class="mb-3">
+            <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1 sm:mb-2">用户名</label>
             <div class="relative">
-              <User class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+              <User class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
               <input
                 v-model="username"
                 type="text"
                 placeholder="请输入用户名"
-                class="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
+                class="w-full pl-10 pr-3 py-2 text-base border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none sm:pr-4 sm:py-3"
               />
             </div>
           </div>
 
           <!-- 密码 -->
-          <div class="mb-6">
-            <label class="block text-sm font-medium text-slate-700 mb-2">密码</label>
+          <div class="mb-4 sm:mb-6">
+            <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1 sm:mb-2">密码</label>
             <div class="relative">
-              <Lock class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+              <Lock class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
               <input
                 v-model="password"
                 type="password"
                 placeholder="请输入密码（至少6位）"
-                class="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
+                class="w-full pl-10 pr-3 py-2 text-base border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none sm:pr-4 sm:py-3"
                 @keyup.enter="handleRegister"
               />
             </div>
           </div>
 
           <!-- 邮箱（可选） -->
-          <div v-if="!fnosBinding || fnosMode === 'register'" class="mb-4">
-            <label class="block text-sm font-medium text-slate-700 mb-2">
+          <div v-if="!fnosBinding || fnosMode === 'register'" class="mb-3">
+            <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1 sm:mb-2">
               邮箱
               <span class="text-slate-400 font-normal ml-1">（可选）</span>
             </label>
             <div class="relative">
-              <Mail class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+              <Mail class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
               <input
                 v-model="email"
                 type="email"
                 placeholder="请输入邮箱"
-                class="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
+                class="w-full pl-10 pr-3 py-2 text-base border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none sm:pr-4 sm:py-3"
               />
             </div>
           </div>
@@ -482,7 +482,7 @@ const switchToLogin = () => {
           <button
             @click="handleRegister"
             :disabled="loading"
-            class="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-emerald-500 text-white font-medium rounded-lg hover:shadow-lg hover:shadow-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            class="w-full py-2 sm:py-3 px-4 bg-gradient-to-r from-blue-600 to-emerald-500 text-white font-medium rounded-lg hover:shadow-lg hover:shadow-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             <span v-if="loading" class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             <template v-else>

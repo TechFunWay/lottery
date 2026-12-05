@@ -50,6 +50,51 @@ export interface FootballTestResult {
   message: string
 }
 
+// ===== AI 拍照识别 =====
+export type AIVisionKeySource = 'user' | 'admin' | 'env' | 'builtin' | 'none'
+
+export interface AIVisionConfigStatus {
+  configured: boolean
+  source: AIVisionKeySource
+  masked_key: string
+  base_url: string
+  model: string
+  user_configured: boolean
+}
+
+export interface AIVisionTestResult {
+  ok: boolean
+  elapsed_ms: number
+  model: string
+}
+
+/** 一注识别结果的行文本（与批量录入弹窗格式一致） */
+export interface TicketLineResult {
+  text: string
+  bet_count: number
+  warning?: string
+  needs_review: boolean
+  review_reason?: string
+}
+
+export interface TicketRecognitionResult {
+  game: string
+  game_matched: boolean
+  issue: string
+  purchase_date: string
+  multiplier: number
+  total_price: number
+  append: boolean
+  bet_type?: string
+  needs_review: boolean
+  review_reasons: string[]
+  lines: TicketLineResult[]
+  warnings: string[]
+  valid_count: number
+  invalid_count: number
+  field_errors?: Record<string, string>
+}
+
 // 彩票类型
 export type LotteryType = '双色球' | '大乐透' | '福彩3D' | '排列3' | '排列5' | '七乐彩' | '七星彩'
 

@@ -25,7 +25,7 @@ import (
 
 // 版本信息（编译时注入）
 var (
-	Version   = "v1.6.0"
+	Version   = "v1.7.0"
 	BuildTime = "unknown"
 	GitCommit = "unknown"
 )
@@ -84,6 +84,7 @@ func printHelp() {
 	fmt.Println("  PORT        Server port (overrides -port)")
 	fmt.Println("  DB_PATH     Database file path (overrides default)")
 	fmt.Println("  ENV         Environment: development or production")
+	fmt.Println("  AI_VISION_ALLOW_PRIVATE  Set to 1 to allow AI vision endpoint on private/local network")
 	fmt.Println()
 	fmt.Println("Examples:")
 	fmt.Println("  ./lottery")
@@ -108,6 +109,10 @@ func main() {
 
 	// 解析配置
 	config.dataDir = *dataDirFlag
+	if err := services.InitAIVisionCrypto(config.dataDir); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to initialize AI vision encryption: %v\n", err)
+		os.Exit(1)
+	}
 	config.webRoot = *webDirFlag
 	config.port = *portFlag
 	config.fnos = fnos.Config{Enabled: *fnOSApp, Socket: *gatewaySocket, Prefix: *gatewayPrefix}
@@ -324,6 +329,7 @@ func main() {
 			users.Use(middleware.AdminMiddleware())
 			{
 				users.GET("", handlers.GetAllUsers)
+				users.POST("", handlers.CreateUser)
 				users.PUT("/:id", handlers.UpdateUser)
 				users.DELETE("/:id", handlers.DeleteUser)
 			}
@@ -342,6 +348,15 @@ func main() {
 			authorized.GET("/purchases", handlers.GetPurchases)
 			authorized.PUT("/purchases/:id", handlers.UpdatePurchase)
 			authorized.DELETE("/purchases/:id", handlers.DeletePurchase)
+
+			// AI 拍照识别（OpenAI 兼容视觉接口，配置见设置页）
+			ai := authorized.Group("/ai")
+			{
+				ai.GET("/config/me", handlers.GetMyAIVisionConfig)
+				ai.PUT("/config/me", handlers.SetMyAIVisionConfig)
+				ai.POST("/config/test", handlers.TestAIVisionConfig)
+				ai.POST("/recognize-ticket", handlers.RecognizeTicketImage)
+			}
 
 			// 开奖结果
 			authorized.POST("/draws", handlers.CreateDraw)
