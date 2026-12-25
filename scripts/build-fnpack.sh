@@ -53,12 +53,31 @@ build_fpk_file() {
 }
 mkdir -p "$RELEASE_DIR"
 
+
+# fnos-osmin-gate：飞牛统一网关强制要求 os_min_version ≥ 1.1.3100（2026-12-21 审核驳回，防再犯）
+python3 - <<'FNOSOSMINGATE'
+import re, sys
+m = re.search(r'^os_min_version\s*=\s*(\S+)', open('techfunway-lottery/manifest', encoding='utf-8').read(), re.M)
+v = m.group(1) if m else ''
+try:
+    ok = tuple(int(x) for x in v.split('.')) >= (1, 1, 3100)
+except ValueError:
+    ok = False
+if not ok:
+    sys.exit('错误：os_min_version=%s 低于统一网关要求的 1.1.3100，飞牛上架会被审核驳回' % (v or '缺失'))
+FNOSOSMINGATE
+
 echo "============================================"
 echo "  仅构建飞牛 fnOS 安装包 v${VERSION}"
 echo "============================================"
 
 echo "📦 构建飞牛前端..."
-VITE_FNOS_APP=true npm --prefix frontend run build -- --base="/app/${APP_NAME}/"
+rm -rf tmp/fnos-direct-web tmp/fnos-gateway-web
+mkdir -p tmp/fnos-direct-web tmp/fnos-gateway-web
+VITE_FNOS_APP=false VITE_BASE_PATH=/ npm --prefix frontend run build >/dev/null
+cp -R frontend/dist/. tmp/fnos-direct-web/
+VITE_FNOS_APP=true VITE_BASE_PATH="/app/${APP_NAME}/" npm --prefix frontend run build >/dev/null
+cp -R frontend/dist/. tmp/fnos-gateway-web/
 
 build_fnpack() {
     local arch=$1 platform=$2 label=$3
@@ -78,7 +97,8 @@ build_fnpack() {
     mkdir -p "$package_dir/app/server" "$package_dir/app/www"
     cp "$binary" "$package_dir/app/server/lottery"
     chmod +x "$package_dir/app/server/lottery"
-    cp -R frontend/dist/. "$package_dir/app/www/"
+    cp -R tmp/fnos-direct-web/. "$package_dir/app/www/"
+    cp -R tmp/fnos-gateway-web/. "$package_dir/app/ui/"
     sed -e "s/^version.*/version               = ${VERSION}/" \
         -e "s/^platform.*/platform              = ${platform}/" \
         "$package_dir/manifest" > "$package_dir/manifest.tmp"
@@ -93,6 +113,10 @@ build_fnpack() {
 
 build_fnpack amd64 x86 x86
 build_fnpack arm64 arm arm64
+
+# 恢复普通二进制使用的直连版构建。
+VITE_FNOS_APP=false VITE_BASE_PATH=/ npm --prefix frontend run build >/dev/null
+rm -rf tmp/fnos-direct-web tmp/fnos-gateway-web
 
 echo "✅ 飞牛安装包已输出到 ${RELEASE_DIR}/"
 ls -lh "$RELEASE_DIR"/*.fpk

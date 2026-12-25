@@ -25,7 +25,7 @@ import (
 
 // 版本信息（编译时注入）
 var (
-	Version   = "v1.7.0"
+	Version   = "v1.7.1"
 	BuildTime = "unknown"
 	GitCommit = "unknown"
 )
@@ -35,24 +35,28 @@ var processStartedAt = time.Now()
 
 // 命令行参数
 var (
-	dataDirFlag      = flag.String("data-dir", "./data", "Data directory path (default: ./data)")
-	webDirFlag       = flag.String("web-dir", "./", "Frontend web root directory (default: ./)")
-	portFlag         = flag.String("port", "", "Server port (default: 8902)")
-	deviceTypeFlag   = flag.String("device-type", "", "Device type for usage stats (e.g., fnos, docker)")
-	showVersion      = flag.Bool("version", false, "Show version information")
-	resetAdminPasswd = flag.String("reset-admin-password", "", "Reset admin password (requires db-path or data-dir)")
-	fnOSApp          = flag.Bool("fnos-app", false, "Run with fnOS unified gateway identity support")
-	gatewaySocket    = flag.String("gateway-socket", "", "fnOS unified gateway Unix socket path")
-	gatewayPrefix    = flag.String("gateway-prefix", "/app/techfunway-lottery", "fnOS unified gateway URL prefix")
+	dataDirFlag       = flag.String("data-dir", "./data", "Data directory path (default: ./data)")
+	webDirFlag        = flag.String("web-dir", "./", "Frontend web root directory (default: ./)")
+	portFlag          = flag.String("port", "", "Server port (default: 8902)")
+	hostFlag          = flag.String("host", "", "直连监听地址：留空=本机回环+局域网 IPv4（不监听 IPv6 全地址）；0.0.0.0=全部地址（含 IPv6，公网可达）；127.0.0.1=仅本机（环境变量 HOST）")
+	deviceTypeFlag    = flag.String("device-type", "", "Device type for usage stats (e.g., fnos, docker)")
+	showVersion       = flag.Bool("version", false, "Show version information")
+	resetAdminPasswd  = flag.String("reset-admin-password", "", "Reset admin password (requires db-path or data-dir)")
+	fnOSApp           = flag.Bool("fnos-app", false, "Run with fnOS unified gateway identity support")
+	gatewaySocket     = flag.String("gateway-socket", "", "fnOS unified gateway Unix socket path")
+	gatewayPrefix     = flag.String("gateway-prefix", "/app/techfunway-lottery", "fnOS unified gateway URL prefix")
+	gatewayWebDirFlag = flag.String("gateway-web-dir", "", "fnOS gateway frontend directory (default: web-dir)")
 )
 
 // 配置信息
 var config struct {
-	dataDir string
-	webRoot string
-	port    string
-	dbPath  string
-	fnos    fnos.Config
+	dataDir        string
+	webRoot        string
+	gatewayWebRoot string
+	port           string
+	host           string
+	dbPath         string
+	fnos           fnos.Config
 }
 
 func printVersion() {
@@ -73,6 +77,7 @@ func printHelp() {
 	fmt.Println("  -data-dir string            Data directory path (default: ./data)")
 	fmt.Println("  -web-dir string             Frontend web root directory (default: ./)")
 	fmt.Println("  -port string                Server port (default: 8902)")
+	fmt.Println("  -host string                直连监听地址：留空=本机回环+局域网 IPv4（不监听 IPv6 全地址）；0.0.0.0=全部地址（含 IPv6，公网可达）；127.0.0.1=仅本机")
 	fmt.Println("  -device-type string         Device type for usage stats (e.g., fnos, docker)")
 	fmt.Println("  -reset-admin-password string  Reset admin password")
 	fmt.Println("  -fnos-app                   Enable fnOS unified gateway login")
@@ -82,6 +87,7 @@ func printHelp() {
 	fmt.Println()
 	fmt.Println("Environment Variables:")
 	fmt.Println("  PORT        Server port (overrides -port)")
+	fmt.Println("  HOST        直连监听地址（覆盖 -host）")
 	fmt.Println("  DB_PATH     Database file path (overrides default)")
 	fmt.Println("  ENV         Environment: development or production")
 	fmt.Println("  AI_VISION_ALLOW_PRIVATE  Set to 1 to allow AI vision endpoint on private/local network")
@@ -114,7 +120,12 @@ func main() {
 		os.Exit(1)
 	}
 	config.webRoot = *webDirFlag
+	config.gatewayWebRoot = *gatewayWebDirFlag
+	if config.gatewayWebRoot == "" {
+		config.gatewayWebRoot = config.webRoot
+	}
 	config.port = *portFlag
+	config.host = *hostFlag
 	config.fnos = fnos.Config{Enabled: *fnOSApp, Socket: *gatewaySocket, Prefix: *gatewayPrefix}
 
 	if config.fnos.Enabled {
@@ -131,6 +142,10 @@ func main() {
 	if config.port == "" {
 		config.port = "8902"
 	}
+	if envHost := strings.TrimSpace(os.Getenv("HOST")); envHost != "" {
+		config.host = envHost
+	}
+	config.fnos.Host = config.host
 
 	config.dbPath = os.Getenv("DB_PATH")
 	if config.dbPath == "" {
@@ -220,7 +235,56 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	// 初始化 Gin，使用 zap 日志
+	directRouter := newRouter(fnos.Config{Enabled: false}, config.webRoot, usageStatsSvc)
+	var gatewayRouter http.Handler
+	if config.fnos.Enabled {
+		gatewayRouter = newRouter(config.fnos, config.gatewayWebRoot, usageStatsSvc)
+	}
+
+	listeners, err := fnos.Listen(config.port, config.fnos)
+	if err != nil {
+		sugarLogger.Fatalf("Server listen failed: %v", err)
+	}
+	for _, listener := range listeners {
+		sugarLogger.Infof("🌐 Listen: %s", listener.Addr().String())
+		defer listener.Close()
+	}
+	if config.fnos.Enabled {
+		defer os.Remove(config.fnos.Socket)
+	}
+	servers := make([]*http.Server, 0, len(listeners))
+	for _, listener := range listeners {
+		var handler http.Handler = directRouter
+		if listener.TrustedGateway {
+			handler = gatewayRouter
+		} else {
+			handler = stripGatewayHeaders(handler)
+		}
+		srv := fnos.NewHTTPServer(handler, listener.TrustedGateway)
+		servers = append(servers, srv)
+		go func(server *http.Server, listener fnos.Listener) {
+			if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
+				sugarLogger.Errorf("Server error: %v", err)
+			}
+		}(srv, listener)
+	}
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	sugarLogger.Info("🛑 Shutting down server...")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for _, srv := range servers {
+		if err := srv.Shutdown(ctx); err != nil {
+			sugarLogger.Errorf("Server forced to shutdown: %v", err)
+		}
+	}
+	sugarLogger.Info("✅ Server exited")
+}
+
+func newRouter(fnCfg fnos.Config, webRoot string, usageStatsSvc *services.UsageStatsService) *gin.Engine {
+	sugarLogger := logger.GetSugarLogger()
+	// 每个入口独立注册路由，共用数据库与业务处理器。
 	r := gin.New()
 	r.Use(gin.Recovery())
 	r.Use(ginLogger(logger.GetSugarLogger()))
@@ -256,21 +320,23 @@ func main() {
 	// fnOS packages live below a stable unified-gateway prefix. Normal and
 	// Docker deployments keep the existing root paths.
 	appGroup := r.Group("")
-	if config.fnos.Enabled {
-		appGroup = r.Group(strings.TrimSuffix(config.fnos.Prefix, "/"))
+	if fnCfg.Enabled {
+		appGroup = r.Group(strings.TrimSuffix(fnCfg.Prefix, "/"))
 	}
 
 	// 飞牛授权登录跳板页：网关域访问时签发一次性票据后跳回直连端口；
 	// __APP_PORT__ 运行时替换为实际服务端口
-	appGroup.GET("/fnos-entry.html", func(c *gin.Context) {
-		data, err := os.ReadFile(filepath.Join(config.webRoot, "fnos-entry.html"))
-		if err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"error": "页面不存在"})
-			return
-		}
-		page := strings.ReplaceAll(string(data), "__APP_PORT__", config.port)
-		c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(page))
-	})
+	if fnCfg.Enabled {
+		appGroup.GET("/fnos-entry.html", func(c *gin.Context) {
+			data, err := os.ReadFile(filepath.Join(webRoot, "fnos-entry.html"))
+			if err != nil {
+				c.JSON(http.StatusNotFound, gin.H{"error": "页面不存在"})
+				return
+			}
+			page := strings.ReplaceAll(string(data), "__APP_PORT__", config.port)
+			c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(page))
+		})
+	}
 
 	// API 路由
 	api := appGroup.Group("/api")
@@ -288,6 +354,7 @@ func main() {
 			})
 		})
 		api.GET("/version/current", handlers.GetCurrentVersion)
+		api.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"code": 0, "status": "ok"}) })
 		api.GET("/version/history", handlers.GetUpgradeHistory)
 		// 认证相关（不需要登录）
 		auth := api.Group("/auth")
@@ -298,7 +365,7 @@ func main() {
 			// 退出登录：网关域上必须落持久化抑制标记，故放在公开组里自行认人
 			// （认不出来也要把会话 cookie 清掉，不能因为过期就退不出去）。
 			auth.POST("/logout", handlers.Logout)
-			if config.fnos.Enabled {
+			if fnCfg.Enabled {
 				fnos.RegisterRoutes(auth.Group("/fnos"), database.DB)
 			}
 		}
@@ -413,7 +480,6 @@ func main() {
 	// 前端目录结构（在 webRoot 指定的目录下）：
 	//   index.html - 入口文件
 	//   lottery-web/ - 静态资源目录（js/css等）
-	webRoot := config.webRoot
 	webStaticDir := filepath.Join(webRoot, "lottery-web")
 
 	// 检查前端文件是否存在
@@ -461,16 +527,24 @@ func main() {
 
 	// NoRoute 处理 SPA 路由，所有非 API 请求都返回 index.html
 	r.NoRoute(func(c *gin.Context) {
+		if !fnCfg.Enabled && c.Request.URL.Path == "/fnos-entry.html" {
+			c.Status(http.StatusNotFound)
+			return
+		}
 		// 如果请求的是 API 路径，返回 404
 		apiPrefix := "/api"
-		if config.fnos.Enabled {
-			apiPrefix = strings.TrimSuffix(config.fnos.Prefix, "/") + "/api"
+		if fnCfg.Enabled {
+			apiPrefix = strings.TrimSuffix(fnCfg.Prefix, "/") + "/api"
 		}
 		if strings.HasPrefix(c.Request.URL.Path, apiPrefix) {
 			c.JSON(404, gin.H{"error": "API endpoint not found"})
 			return
 		}
-		if config.fnos.Enabled && c.Request.URL.Path != strings.TrimSuffix(config.fnos.Prefix, "/") && !strings.HasPrefix(c.Request.URL.Path, strings.TrimSuffix(config.fnos.Prefix, "/")+"/") {
+		if fnCfg.Enabled && c.Request.URL.Path != strings.TrimSuffix(fnCfg.Prefix, "/") && !strings.HasPrefix(c.Request.URL.Path, strings.TrimSuffix(fnCfg.Prefix, "/")+"/") {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		if !fnCfg.Enabled && (c.Request.URL.Path == "/app" || strings.HasPrefix(c.Request.URL.Path, "/app/")) {
 			c.Status(http.StatusNotFound)
 			return
 		}
@@ -486,60 +560,18 @@ func main() {
 		}
 	})
 
-	sugarLogger.Infof("🌐 Server starting on port %s", config.port)
-	sugarLogger.Infof("📌 API endpoint: http://localhost:%s/api", config.port)
+	return r
+}
 
-	listeners, err := fnos.Listen(":"+config.port, config.fnos)
-	if err != nil {
-		sugarLogger.Fatalf("Server listen failed: %v", err)
-	}
-	for _, listener := range listeners {
-		defer listener.Close()
-	}
-	if config.fnos.Enabled {
-		defer os.Remove(config.fnos.Socket)
-	}
-
-	servers := make([]*http.Server, 0, len(listeners))
-	for _, listener := range listeners {
-		handler := http.Handler(r)
-		if config.fnos.Enabled && !listener.TrustedGateway {
-			gatewayURL := strings.TrimSuffix(config.fnos.Prefix, "/") + "/"
-			handler = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-				if req.URL.Path == "/" {
-					http.Redirect(w, req, gatewayURL, http.StatusTemporaryRedirect)
-					return
-				}
-				r.ServeHTTP(w, req)
-			})
-		}
-		srv := fnos.NewHTTPServer(handler, listener.TrustedGateway)
-		servers = append(servers, srv)
-		go func(server *http.Server, listener fnos.Listener) {
-			if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
-				sugarLogger.Errorf("Server error: %v", err)
+func stripGatewayHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for name := range r.Header {
+			if strings.HasPrefix(strings.ToLower(name), "x-trim-") {
+				delete(r.Header, name)
 			}
-		}(srv, listener)
-	}
-
-	// 等待中断信号以优雅关闭服务器
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
-
-	sugarLogger.Info("🛑 Shutting down server...")
-
-	// 设置 5 秒超时以完成当前请求
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	for _, srv := range servers {
-		if err := srv.Shutdown(ctx); err != nil {
-			sugarLogger.Errorf("Server forced to shutdown: %v", err)
 		}
-	}
-
-	sugarLogger.Info("✅ Server exited")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // zapWriter 实现 io.Writer 接口，用于将 gin 日志写入 zap

@@ -1,54 +1,40 @@
-这个目录里的文件都是什么？
+彩彩助手 v1.7.1 发行目录说明
 ================================
 
-一句话：装飞牛用 .fpk，装 Docker 用 compose 或镜像，其他系统的用压缩包。
+一句话：装飞牛用 .fpk；装 Docker 用 compose + 镜像归档；Windows / macOS / Linux 电脑用对应压缩包。
 
-┌─────────────────────────────────────┬──────────────────────────────────────┐
-│ 文件名                               │ 是什么 / 怎么用                        │
-├─────────────────────────────────────┼──────────────────────────────────────┤
-│ techfunway-<应用>_v<版本>_x86.fpk      │ 飞牛 NAS 安装包（Intel/AMD 机器）        │
-│ techfunway-<应用>_v<版本>_arm64.fpk    │ 飞牛 NAS 安装包（ARM 机器）              │
-│                                     │ → 飞牛桌面「应用中心 → 手动安装」选它    │
-├─────────────────────────────────────┼──────────────────────────────────────┤
-│ docker-compose.yml                  │ Docker 部署配置（镜像 tag 钉死本版本）    │
-│ docker-compose.latest.yml           │ Docker 部署配置（跟随 latest）           │
-│                                     │ → 和下面任一方式配合使用                 │
-├─────────────────────────────────────┼──────────────────────────────────────┤
-│ <应用>-v<版本>-docker-multiarch.oci.tar │ Docker 镜像归档（amd64 + arm64 两架构）  │
-│                                     │ 不是能直接运行的程序，也**不能装飞牛**。  │
-│                                     │ → docker load -i 这个文件，再 compose up │
-│                                     │ → 适合离线 / 内网镜像仓库场景            │
-├─────────────────────────────────────┼──────────────────────────────────────┤
-│ <应用>-v<版本>-windows-amd64.zip      │ Windows 64 位，解压即用                  │
-│ <应用>-v<版本>-macos-arm64.tar.gz     │ macOS（Apple M 系列芯片），解压即用       │
-│ <应用>-v<版本>-macos-amd64.tar.gz     │ macOS（Intel 芯片），解压即用             │
-│ <应用>-v<版本>-linux-amd64.tar.gz     │ Linux 服务器（x86_64）                   │
-│ <应用>-v<版本>-linux-arm64.tar.gz     │ Linux 服务器（aarch64）                  │
-├─────────────────────────────────────┼──────────────────────────────────────┤
-│ CHANGELOG.md                        │ 本版本更新日志                           │
-│ screenshots/  screenshots-<版本>.zip  │ 界面截图                                │
-└─────────────────────────────────────┴──────────────────────────────────────┘
+一、飞牛 NAS 安装包（飞牛桌面 → 应用中心 → 手动安装）
+--------------------------------
+techfunway-lottery_v1.7.1_x86.fpk     Intel / AMD 机器的飞牛 NAS
+techfunway-lottery_v1.7.1_arm64.fpk   ARM 机器的飞牛 NAS（如 MacMini、ARM 版飞牛）
+安装向导里「应用端口」默认 8902；「监听地址」留空 = 只监听本机与局域网 IPv4（推荐），
+只有确实需要公网 IPv6 直连时才填 0.0.0.0（有暴露风险）。
 
+二、Docker 部署
+--------------------------------
+techfunway-lottery-v1.7.1-docker-multiarch.oci.tar   Docker 镜像归档（amd64 + arm64 两架构）
+docker-compose.v1.7.1.yml                            固定 v1.7.1 版本的部署配置
+docker-compose-latest.yml                            跟随 latest 的部署配置（含 Watchtower 自动更新）
+用法：docker load -i techfunway-lottery-v1.7.1-docker-multiarch.oci.tar
+      docker compose -f docker-compose.v1.7.1.yml up -d
+      浏览器打开 http://localhost:8902
+注意：.oci.tar 不是安装包，不能导入飞牛应用中心；它要先 docker load 再用 compose 启动。
+数据默认在当前目录同级的 data 文件夹（./data），升级不要删。
 
-最容易搞错的三个地方
-------------------------
+三、Windows / macOS / Linux 桌面与服务器
+--------------------------------
+lottery-assistant-v1.7.1-windows-amd64.zip   Windows 64 位（解压后运行 lottery.exe，再浏览器打开）
+lottery-assistant-v1.7.1-windows-arm64.zip   Windows ARM64
+lottery-assistant-v1.7.1-macos-amd64.zip     macOS Intel 芯片
+lottery-assistant-v1.7.1-macos-arm64.zip     macOS Apple M 系列芯片
+lottery-assistant-v1.7.1-linux-amd64.zip     Linux x86_64 服务器
+lottery-assistant-v1.7.1-linux-arm64.zip     Linux ARM64 服务器
+注意：程序是网页服务，不是双击就出现窗口；启动后在浏览器访问 http://localhost:8902 。
 
-1. .fpk 才能装进飞牛。把 .oci.tar 或 .tar.gz 往飞牛应用中心里导入，
-   会提示「格式错误」——那不是文件坏了，是它根本不是飞牛安装包。
-
-2. .oci.tar 是 Docker 镜像归档。它要先 docker load 导进 Docker，
-   然后靠 docker-compose.yml 启动，全程和飞牛没关系。
-
-3. macOS 的包现在叫 macos-xxx，不再叫 darwin-xxx。
-   darwin 是 Go 编译器的内部叫法，对用户没意义，已统一改掉。
-   历史版本里如果还看到 darwin，内容和 macos 完全一样。
-
-
-不确定装哪个？
-------------------------
-
-- 有飞牛 NAS          → 下 .fpk（x86 或 arm64，看你的 NAS 处理器）
-- 有 Docker / 群晖     → 用 docker-compose.yml 或 docker pull 镜像
-- Windows 电脑         → 下 windows-amd64.zip，解压双击「启动.bat」
-- Mac 电脑             → 下 macos-arm64.tar.gz（M 芯片）或 macos-amd64（Intel）
-- Linux 服务器         → 下 linux-amd64.tar.gz（或 arm64）
+四、其它文件
+--------------------------------
+CHANGELOG.md        本版本更新日志
+RELEASE_NOTES.md    构建信息与启动说明
+SHA256SUMS          以上所有发行文件的 SHA-256 校验和
+screenshots/        本机界面截图（只保留本机，不上传发行版）
+store-screenshots/  飞牛应用中心商店海报（桌面 / 手机 / 平板三种尺寸各 3 张，只保留本机）

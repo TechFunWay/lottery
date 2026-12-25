@@ -1,28 +1,27 @@
 appname               = techfunway-lottery
-version               = 1.7.0
+version               = 1.7.1
 display_name          = 彩彩助手
 desc                  = 彩彩助手，支持拍照识别彩票、胆拖与复式录入、用户管理、自动算奖和统计分析，覆盖多种彩种与竞彩足球
 platform              = x86
 source                = thirdparty
 maintainer            = 科技智趣坊
 maintainer_url        = https://github.com/TechFunWay/lottery
+os_min_version        = 1.1.3100
 distributor           = 科技智趣坊
 distributor_url       = http://techfunway.wycto.cn
 desktop_uidir         = ui
 desktop_applaunchname = techfunway-lottery.Application
 changelog             = """
-v1.7.0 更新内容
+v1.7.1 更新
    【新增】
-   - AI 拍照识别彩票导入，支持 7 种彩种，识别后人工核对再批量导入
-   - 管理中心支持管理员手动创建用户，关闭注册后也可添加用户
-   - 双色球、大乐透、七乐彩支持胆拖录入、自动算注与算奖
+   - 飞牛直连与统一网关双入口拆分，直连端口仅保留应用账号登录
    【改进】
-   - 拍照识别增加质量检查、自动去边、结构化输出与低置信度复核
-   - AI 配置 Key 加密存储，并增加调用限流与接口地址安全校验
+   - 开奖管理批量获取与录入开奖自动抓取补齐七乐彩
+   - 默认直连监听仅开放本机与局域网 IPv4，提升 NAS 环境安全
+   - 运行配置新增监听地址开关，需要公网可达时可显式开启
    【优化】
-   - 识别结果与新增用户、胆拖表单优化手机端显示
-   - 手机端登录页紧凑居中，支持提示横幅精简为一行
+   - 飞牛安装包补充统一网关最低系统版本要求，提升兼容性
    【修复】
-   - 修复飞牛网关下配置保存、购买记录显示与登录状态问题
-   - 修复退出登录在反代或网关域下状态清理不彻底的问题
+   - 修复开奖管理批量获取下拉缺少七乐彩的问题
+   - 修复飞牛票据跳板回跳直连根路径空白页的问题
 """

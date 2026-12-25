@@ -55,7 +55,7 @@ USER appuser:appgroup
 EXPOSE 8902
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:8902/api/version || exit 1
+    CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:8902/api/version || exit 1
 
 ENTRYPOINT ["./lottery"]
 CMD ["-data-dir", "/app/data", "-web-dir", "/app", "-device-type", "docker"]

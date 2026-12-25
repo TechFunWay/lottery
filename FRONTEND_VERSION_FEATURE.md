@@ -138,7 +138,7 @@ const loadVersionInfo = async () => {
 
 #### 重新编译前端
 ```bash
-cd .
+cd /Users/weiyi/develop/gitee/TechFunWay/lottery
 .skill/frontend-build/scripts/build.sh
 ```
 

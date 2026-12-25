@@ -60,7 +60,7 @@ const validateForm = () => {
 }
 
 const lotteryTypes = LOTTERY_CONFIGS.map(c => c.type)
-const fetchableTypes = ['双色球', '大乐透', '福彩3D', '排列3', '排列5', '七星彩']
+const fetchableTypes = ['双色球', '大乐透', '福彩3D', '排列3', '排列5', '七乐彩', '七星彩']
 
 const currentPage = ref(1)
 const pageSize = ref(10)
